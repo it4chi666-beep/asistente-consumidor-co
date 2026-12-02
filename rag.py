@@ -1,0 +1,182 @@
+"""
+RAG (Generación Aumentada por Recuperación) sobre la Ley 1480 de 2011 — Estatuto del Consumidor.
+
+Flujo:
+  1. Corpus: el texto oficial de la ley dividido en artículos (data/processed/ley_1480_articulos.json).
+  2. Fragmentación: un fragmento por artículo; los artículos largos se parten por numerales/párrafos.
+  3. Indexación: cada fragmento se convierte en un vector (embeddings de Gemini). Si no hay clave
+     de API o el servicio falla, se usa un índice TF-IDF local como respaldo.
+  4. Recuperación: similitud coseno entre el vector de la pregunta y los vectores de los fragmentos.
+  5. Generación: Gemini redacta la respuesta USANDO SOLO los fragmentos recuperados y citando
+     el artículo. Si la generación falla, se devuelven los artículos recuperados (modo extractivo).
+"""
+import json
+import re
+from pathlib import Path
+import numpy as np
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.pipeline import FeatureUnion
+
+RAIZ = Path(__file__).resolve().parents[1]
+RUTA_ARTICULOS = RAIZ / "data" / "processed" / "ley_1480_articulos.json"
+
+MODELOS_GENERACION = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"]
+MODELOS_EMBEDDING = ["gemini-embedding-001", "text-embedding-004"]
+
+INSTRUCCIONES = """Eres un asistente de orientación al consumidor en Colombia.
+Respondes en español claro y sencillo, usando ÚNICAMENTE los fragmentos de la Ley 1480 de 2011
+(Estatuto del Consumidor) que se te entregan como contexto.
+Reglas:
+- Cita el artículo de donde sale cada afirmación con el formato (Ley 1480, Art. N).
+- Si los fragmentos no contienen la respuesta, dilo con honestidad y no inventes normas, plazos ni cifras.
+- No des asesoría legal personalizada: orienta y recomienda acudir a la Superintendencia de
+  Industria y Comercio (SIC) o a un abogado cuando el caso lo requiera.
+- Sé breve: máximo 2 párrafos y, si sirve, una lista corta de pasos."""
+
+
+# ----------------------------------------------------------------- corpus
+def cargar_articulos(ruta=RUTA_ARTICULOS):
+    with open(ruta, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def fragmentar(articulos, max_chars=1400, solape=150):
+    """Un fragmento por artículo; si es muy largo, se divide en bloques con solapamiento
+    para no cortar ideas a la mitad. Cada fragmento conserva su número de artículo."""
+    fragmentos = []
+    for a in articulos:
+        capitulo = f" (Capítulo: {a['capitulo']})" if a.get("capitulo") else ""
+        encabezado = f"Ley 1480 de 2011, Artículo {a['numero']}. {a['titulo']}{capitulo}"
+        texto = a["texto"].strip()
+        if len(texto) <= max_chars:
+            fragmentos.append({"numero": a["numero"], "titulo": a["titulo"], "parte": 1,
+                               "texto": texto, "para_indexar": f"{encabezado}\n{texto}"})
+            continue
+        parrafos = []
+        for p in (p.strip() for p in re.split(r"\n+", texto) if p.strip()):
+            if len(p) <= max_chars:
+                parrafos.append(p)
+            else:                                          # párrafo enorme: se parte por oraciones
+                parrafos += [o.strip() for o in re.split(r"(?<=[.;:])\s+", p) if o.strip()]
+        bloque, parte = "", 1
+        for p in parrafos:
+            if bloque and len(bloque) + len(p) > max_chars:
+                fragmentos.append({"numero": a["numero"], "titulo": a["titulo"], "parte": parte,
+                                   "texto": bloque, "para_indexar": f"{encabezado} (parte {parte})\n{bloque}"})
+                parte += 1
+                bloque = bloque[-solape:] + "\n" + p      # solapamiento con el bloque anterior
+            else:
+                bloque = f"{bloque}\n{p}" if bloque else p
+        if bloque:
+            fragmentos.append({"numero": a["numero"], "titulo": a["titulo"], "parte": parte,
+                               "texto": bloque, "para_indexar": f"{encabezado} (parte {parte})\n{bloque}"})
+    return fragmentos
+
+
+# ----------------------------------------------------------------- índice vectorial
+def _normalizar(M):
+    M = np.asarray(M, dtype=np.float32)
+    return M / (np.linalg.norm(M, axis=1, keepdims=True) + 1e-12)
+
+
+class IndiceVectorial:
+    """Matriz de vectores normalizados en memoria; la similitud coseno es un producto punto.
+    (Equivale a lo que hacen bases vectoriales como FAISS o Chroma, a escala de un solo documento.)"""
+
+    def __init__(self, fragmentos, cliente=None):
+        self.fragmentos = fragmentos
+        self.cliente = cliente
+        self.motor, self.modelo_embedding = "tfidf", None
+        textos = [f["para_indexar"] for f in fragmentos]
+        if cliente is not None:
+            try:
+                self.matriz = _normalizar(self._embeber(textos, "RETRIEVAL_DOCUMENT"))
+                self.motor = "gemini"
+            except Exception as e:                         # sin cuota, modelo no disponible, etc.
+                self.error_embedding = str(e)
+        if self.motor == "tfidf":
+            self.tfidf = FeatureUnion([
+                ("p", TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True, strip_accents="unicode")),
+                ("c", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True,
+                                      strip_accents="unicode"))])
+            self.matriz = self.tfidf.fit_transform(textos)
+
+    def _embeber(self, textos, tarea):
+        from google.genai import types
+        ultimo_error = None
+        for modelo in ([self.modelo_embedding] if self.modelo_embedding else MODELOS_EMBEDDING):
+            try:
+                vectores = []
+                for i in range(0, len(textos), 50):          # lotes de 50 textos por petición
+                    r = self.cliente.models.embed_content(
+                        model=modelo, contents=textos[i:i + 50],
+                        config=types.EmbedContentConfig(task_type=tarea))
+                    vectores += [e.values for e in r.embeddings]
+                self.modelo_embedding = modelo
+                return vectores
+            except Exception as e:
+                ultimo_error = e
+        raise RuntimeError(f"No fue posible generar embeddings: {ultimo_error}")
+
+    def buscar(self, consulta, k=4):
+        if self.motor == "gemini":
+            q = _normalizar(self._embeber([consulta], "RETRIEVAL_QUERY"))[0]
+            sims = self.matriz @ q
+        else:
+            q = self.tfidf.transform([consulta])
+            sims = (self.matriz @ q.T).toarray().ravel() / (
+                np.sqrt(self.matriz.multiply(self.matriz).sum(axis=1)).A.ravel()
+                * np.sqrt(q.multiply(q).sum()) + 1e-12)
+        orden = np.argsort(sims)[::-1]
+        resultados, vistos = [], set()
+        for i in orden:                                    # un resultado por artículo
+            f = self.fragmentos[i]
+            if f["numero"] in vistos:
+                continue
+            vistos.add(f["numero"])
+            resultados.append({**f, "similitud": float(sims[i])})
+            if len(resultados) == k:
+                break
+        return resultados
+
+
+# ----------------------------------------------------------------- generación
+def crear_cliente(api_key):
+    if not api_key:
+        return None
+    try:
+        from google import genai
+        return genai.Client(api_key=api_key)
+    except Exception:
+        return None
+
+
+def construir_prompt(pregunta, fragmentos, contexto_extra=""):
+    contexto = "\n\n".join(f"[Ley 1480, Art. {f['numero']} — {f['titulo']}]\n{f['texto']}" for f in fragmentos)
+    extra = f"\nInformación adicional del caso: {contexto_extra}\n" if contexto_extra else ""
+    return (f"FRAGMENTOS DE LA LEY (única fuente permitida):\n{contexto}\n{extra}\n"
+            f"PREGUNTA DEL CONSUMIDOR: {pregunta}\n\nRespuesta:")
+
+
+def responder(pregunta, indice, cliente=None, k=4, contexto_extra=""):
+    """Devuelve dict con la respuesta, los fragmentos usados y el modo (generativo o extractivo)."""
+    fragmentos = indice.buscar(f"{pregunta} {contexto_extra}".strip(), k=k)
+    if cliente is not None:
+        from google.genai import types
+        prompt = construir_prompt(pregunta, fragmentos, contexto_extra)
+        error = "respuesta vacía"
+        for modelo in MODELOS_GENERACION:
+            try:
+                r = cliente.models.generate_content(
+                    model=modelo, contents=prompt,
+                    config=types.GenerateContentConfig(system_instruction=INSTRUCCIONES, temperature=0.2))
+                if r.text:
+                    return {"respuesta": r.text.strip(), "fuentes": fragmentos, "modo": f"generativo ({modelo})"}
+            except Exception as e:
+                error = str(e)
+        modo = f"extractivo (Gemini no respondió: {error[:120]})"
+    else:
+        modo = "extractivo (sin clave de Gemini)"
+    resumen = "\n\n".join(f"**Art. {f['numero']} — {f['titulo']}:** {f['texto'][:450]}…" for f in fragmentos[:3])
+    return {"respuesta": "Estos son los artículos de la Ley 1480 más relacionados con tu consulta:\n\n" + resumen,
+            "fuentes": fragmentos, "modo": modo}

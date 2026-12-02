@@ -1,0 +1,282 @@
+{
+ "datos": {
+  "filas_iniciales": 3340,
+  "duplicados": 140,
+  "textos_vacios": 25,
+  "filas_finales": 3175,
+  "mediana_monto": 1396000.0,
+  "moda_ciudad": "Cúcuta",
+  "n_train": 2540,
+  "n_test": 635
+ },
+ "distribucion_registros_train": {
+  "formal": 1083,
+  "rolo": 805,
+  "paisa": 234,
+  "abreviado": 210,
+  "costeno": 208
+ },
+ "modelos": {
+  "Regresión Logística": {
+   "accuracy": 0.9590551181102362,
+   "f1_macro": 0.9588336032011252,
+   "f1_cv": [
+    0.9567203615200797,
+    0.008742103207689549
+   ]
+  },
+  "Red neuronal MLP": {
+   "accuracy": 0.9606299212598425,
+   "f1_macro": 0.960366692207939,
+   "f1_cv": [
+    0.9566804154052377,
+    0.008992059525384462
+   ]
+  }
+ },
+ "reporte_por_clase_LR": {
+  "garantia": {
+   "precision": 0.9518072289156626,
+   "recall": 0.9575757575757575,
+   "f1-score": 0.9546827794561934,
+   "support": 165.0
+  },
+  "retracto": {
+   "precision": 0.9714285714285714,
+   "recall": 0.9714285714285714,
+   "f1-score": 0.9714285714285714,
+   "support": 70.0
+  },
+  "publicidad_enganosa": {
+   "precision": 0.9504950495049505,
+   "recall": 0.9696969696969697,
+   "f1-score": 0.96,
+   "support": 99.0
+  },
+  "cobros_indebidos": {
+   "precision": 0.9504132231404959,
+   "recall": 0.9663865546218487,
+   "f1-score": 0.9583333333333334,
+   "support": 119.0
+  },
+  "incumplimiento_entrega": {
+   "precision": 0.9649122807017544,
+   "recall": 0.9734513274336283,
+   "f1-score": 0.9691629955947136,
+   "support": 113.0
+  },
+  "seguridad_producto": {
+   "precision": 0.9841269841269841,
+   "recall": 0.8985507246376812,
+   "f1-score": 0.9393939393939394,
+   "support": 69.0
+  },
+  "accuracy": 0.9590551181102362,
+  "macro avg": {
+   "precision": 0.9621972229697365,
+   "recall": 0.9561816508990763,
+   "f1-score": 0.9588336032011252,
+   "support": 635.0
+  },
+  "weighted avg": {
+   "precision": 0.9593483871651238,
+   "recall": 0.9590551181102362,
+   "f1-score": 0.9589573631453907,
+   "support": 635.0
+  }
+ },
+ "kmeans": {
+  "k": 6,
+  "tabla_k": [
+   {
+    "k": 2,
+    "inercia": 2339.1197136825294,
+    "silueta": 0.027620850815587645
+   },
+   {
+    "k": 3,
+    "inercia": 2287.3129857084814,
+    "silueta": 0.038460703617627316
+   },
+   {
+    "k": 4,
+    "inercia": 2240.2542434440675,
+    "silueta": 0.048132858694320636
+   },
+   {
+    "k": 5,
+    "inercia": 2197.6861939014298,
+    "silueta": 0.05100238699229921
+   },
+   {
+    "k": 6,
+    "inercia": 2151.055348365948,
+    "silueta": 0.06109022194953492
+   },
+   {
+    "k": 7,
+    "inercia": 2103.8031592793795,
+    "silueta": 0.07202050797327526
+   },
+   {
+    "k": 8,
+    "inercia": 2070.5257605637926,
+    "silueta": 0.07722605159378586
+   },
+   {
+    "k": 9,
+    "inercia": 2024.8309664731705,
+    "silueta": 0.0856907937701454
+   },
+   {
+    "k": 10,
+    "inercia": 1971.9933300325874,
+    "silueta": 0.0976595138943718
+   },
+   {
+    "k": 11,
+    "inercia": 1947.6341134220884,
+    "silueta": 0.10203007051745416
+   },
+   {
+    "k": 12,
+    "inercia": 1911.7096720508907,
+    "silueta": 0.1122266022796563
+   }
+  ],
+  "terminos": {
+   "0": [
+    "quiero",
+    "precio",
+    "anuncio",
+    "agradezco",
+    "publicidad",
+    "respuesta",
+    "solucion",
+    "decia"
+   ],
+   "1": [
+    "cobro",
+    "factura",
+    "reversion",
+    "reversion pago",
+    "000",
+    "pesos",
+    "pago",
+    "000 pesos"
+   ],
+   "2": [
+    "pedido",
+    "dias",
+    "cumplieron",
+    "reembolso",
+    "pido reembolso",
+    "paso",
+    "tres dias",
+    "mes"
+   ],
+   "3": [
+    "garantia",
+    "dano",
+    "ano",
+    "reparar",
+    "dentro ano",
+    "dentro",
+    "ano garantia",
+    "quieren reparar"
+   ],
+   "4": [
+    "tecnico",
+    "fabrica",
+    "servicio tecnico",
+    "falla fabrica",
+    "responden",
+    "tecnico responden",
+    "fabrica servicio",
+    "llego falla"
+   ],
+   "5": [
+    "compre",
+    "garantia",
+    "hacer",
+    "niega",
+    "efectiva",
+    "niega hacer",
+    "hacer efectiva",
+    "efectiva garantia"
+   ]
+  }
+ },
+ "sesgo": [
+  {
+   "conjunto": "test · abreviado",
+   "n": 51,
+   "accuracy": 0.9803921568627451,
+   "confianza_media": 0.9510053718482571,
+   "pct_a_revision_humana": 0.019607843137254943,
+   "accuracy_casos_automaticos": 0.98,
+   "errores_atrapados": "0/1",
+   "accuracy_con_aumento_datos": 0.9607843137254902
+  },
+  {
+   "conjunto": "test · costeno",
+   "n": 75,
+   "accuracy": 0.9333333333333333,
+   "confianza_media": 0.9148864180397563,
+   "pct_a_revision_humana": 0.026666666666666616,
+   "accuracy_casos_automaticos": 0.9452054794520548,
+   "errores_atrapados": "1/5",
+   "accuracy_con_aumento_datos": 0.9333333333333333
+  },
+  {
+   "conjunto": "test · formal",
+   "n": 254,
+   "accuracy": 0.9566929133858267,
+   "confianza_media": 0.9353278949187962,
+   "pct_a_revision_humana": 0.015748031496062964,
+   "accuracy_casos_automaticos": 0.96,
+   "errores_atrapados": "1/11",
+   "accuracy_con_aumento_datos": 0.9606299212598425
+  },
+  {
+   "conjunto": "test · paisa",
+   "n": 54,
+   "accuracy": 0.9814814814814815,
+   "confianza_media": 0.9351529174428023,
+   "pct_a_revision_humana": 0.0,
+   "accuracy_casos_automaticos": 0.9814814814814815,
+   "errores_atrapados": "0/1",
+   "accuracy_con_aumento_datos": 0.9814814814814815
+  },
+  {
+   "conjunto": "test · rolo",
+   "n": 201,
+   "accuracy": 0.9601990049751243,
+   "confianza_media": 0.9449531861630083,
+   "pct_a_revision_humana": 0.00497512437810943,
+   "accuracy_casos_automaticos": 0.965,
+   "errores_atrapados": "1/8",
+   "accuracy_con_aumento_datos": 0.9651741293532339
+  },
+  {
+   "conjunto": "test · TOTAL",
+   "n": 635,
+   "accuracy": 0.9590551181102362,
+   "confianza_media": 0.9372045489563671,
+   "pct_a_revision_humana": 0.012598425196850394,
+   "accuracy_casos_automaticos": 0.9633173843700159,
+   "errores_atrapados": "3/26",
+   "accuracy_con_aumento_datos": 0.9606299212598425
+  },
+  {
+   "conjunto": "estrés · quejas coloquiales escritas a mano",
+   "n": 36,
+   "accuracy": 0.8611111111111112,
+   "confianza_media": 0.6505957543841742,
+   "pct_a_revision_humana": 0.38888888888888884,
+   "accuracy_casos_automaticos": 1.0,
+   "errores_atrapados": "5/5",
+   "accuracy_con_aumento_datos": 0.8333333333333334
+  }
+ ]
+}

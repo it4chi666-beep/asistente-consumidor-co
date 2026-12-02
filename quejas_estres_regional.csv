@@ -1,0 +1,37 @@
+categoria,registro,texto
+garantia,costeno,"ajá y el celular que me vendieron se totió a la semana y en el local me dicen que eso fue que yo lo mojé, mentira"
+garantia,paisa,"pues vea, la nevera se tiró a los dos meses y los del servicio técnico me tienen pa arriba y pa abajo"
+garantia,abreviado,"el tv no da señal de vida y lo compre hace 3 meses, en el almacen dicen q no cubre"
+garantia,costeno,"eche, la lavadora suena como una carcacha y ya la han arreglado tres veces, quiero otra nueva"
+garantia,paisa,el portátil quedó malito desde que lo saqué de la caja y no me lo quieren recibir
+garantia,rolo,"sumercé, la licuadora se murió a los quince días y me salen con que fue mal uso"
+retracto,paisa,"me eché para atrás con unos tenis que pedí por la app y no me reciben la devolución, ni los he estrenado"
+retracto,costeno,"compadre, pedí un colchón por internet, ya no lo quise y no me quieren devolver los cuartos"
+retracto,abreviado,"pedi unos audifonos x la pag y ya no los kiero, estan sellados, me dicen q no hay devolucion"
+retracto,rolo,"me llamaron a ofrecerme una tablet, dije que sí y al rato me arrepentí, pero no me dejan cancelar"
+retracto,paisa,"compré por Instagram una plancha, no la he destapado y ya no la quiero, me dicen que de malas"
+retracto,costeno,"eso lo pedí por la web ayer y hoy ya no lo quiero, ni lo he abierto y que no se puede"
+publicidad_enganosa,costeno,"eso fue un tumbe, en el volante decía que el televisor costaba la mitad y en caja me lo cobraron full"
+publicidad_enganosa,paisa,"una tumbada, decían que el celular traía cargador y forro y venía pelado"
+publicidad_enganosa,abreviado,"anunciaron 2x1 en tenis y en la caja no lo aplicaron, puro cuento"
+publicidad_enganosa,rolo,en el aviso salía la bicicleta con cambios shimano y la que me dieron es una chimbita genérica
+publicidad_enganosa,costeno,"pusieron que los audífonos eran originales y son chiviados, se ve a leguas"
+publicidad_enganosa,paisa,el precio de la vitrina era uno y me cascaron otro más caro en la caja
+cobros_indebidos,costeno,me clavaron dos cobros por el mismo pedido y el banco dice que hable con el almacén
+cobros_indebidos,paisa,me cascaron doble cobro en la tarjeta y nadie me devuelve la platica
+cobros_indebidos,abreviado,"me sale un cobro de 89 mil q yo no hice, no reconozco esa compra"
+cobros_indebidos,rolo,cancelé el plan hace dos meses y me lo siguen descontando de la cuenta
+cobros_indebidos,costeno,"en el recibo me metieron un seguro que yo nunca firmé, eso es robado"
+cobros_indebidos,paisa,me hicieron un fraude con la tarjeta comprando en esa página y necesito que me reversen la plata
+incumplimiento_entrega,costeno,"pagué el sofá hace un mes y no me han llevado nada, la transportadora ni contesta"
+incumplimiento_entrega,paisa,"no me han mandado nada y ya les pagué hace rato, qué pecado"
+incumplimiento_entrega,abreviado,"el pedido dice entregado y aca no llego nada, nadie responde"
+incumplimiento_entrega,rolo,"me mandaron una estufa que no era, yo pedí otra referencia y no la cambian"
+incumplimiento_entrega,costeno,dijeron que en tres días me llegaba la nevera y llevo tres semanas esperando
+incumplimiento_entrega,paisa,me cancelaron la compra sin decir nada y la plata no aparece
+seguridad_producto,costeno,"el cargador se calentó full y casi me quema la casa, eso es un peligro"
+seguridad_producto,paisa,"la batería de la tablet estalló en la mesa, gracias a Dios no había nadie"
+seguridad_producto,abreviado,"la plancha me dio corriente y me quemo la mano, es peligrosa"
+seguridad_producto,rolo,al juguete se le salieron unas piezas y el niño casi se las traga
+seguridad_producto,costeno,"la estufa bota gas por un lado y huele horrible, nos podemos intoxicar"
+seguridad_producto,paisa,la moto eléctrica se puso hirviendo y salió humo de la batería
