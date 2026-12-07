@@ -107,47 +107,71 @@ class IndiceVectorial:
     def __init__(self, fragmentos, cliente=None):
         self.fragmentos = fragmentos
         self.cliente = cliente
-        self.motor, self.modelo_embedding = "tfidf", None
+        self.motor, self.modelo_embedding, self.error_embedding = "tfidf", None, None
         textos = [f["para_indexar"] for f in fragmentos]
+        # El índice TF-IDF se construye siempre: es el respaldo si Gemini falla en cualquier momento.
+        self.tfidf = FeatureUnion([
+            ("p", TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True, strip_accents="unicode")),
+            ("c", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True,
+                                  strip_accents="unicode"))])
+        self.matriz_tfidf = self.tfidf.fit_transform(textos)
         if cliente is not None:
             try:
                 self.matriz = _normalizar(self._embeber(textos, "RETRIEVAL_DOCUMENT"))
                 self.motor = "gemini"
+                self._autoverificar()
             except Exception as e:                         # sin cuota, modelo no disponible, etc.
-                self.error_embedding = str(e)
-        if self.motor == "tfidf":
-            self.tfidf = FeatureUnion([
-                ("p", TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True, strip_accents="unicode")),
-                ("c", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True,
-                                      strip_accents="unicode"))])
-            self.matriz = self.tfidf.fit_transform(textos)
+                self.motor, self.error_embedding = "tfidf", str(e)
+
+    def _autoverificar(self):
+        """Prueba de humo: con embeddings correctos, una pregunta obvia debe traer su artículo."""
+        prueba = [("¿Puedo devolver un producto que compré por internet?", "47"),
+                  ("¿Cuánto dura la garantía de un producto nuevo?", "8")]
+        for consulta, art in prueba:
+            if art not in [str(r["numero"]) for r in self.buscar(consulta, k=6)]:
+                raise RuntimeError(f"los embeddings de {self.modelo_embedding} no superaron la autoverificación")
 
     def _embeber(self, textos, tarea):
         from google.genai import types
         ultimo_error = None
         for modelo in ([self.modelo_embedding] if self.modelo_embedding else MODELOS_EMBEDDING):
             try:
+                config = types.EmbedContentConfig(task_type=tarea)
                 vectores = []
                 for i in range(0, len(textos), 50):          # lotes de 50 textos por petición
-                    r = self.cliente.models.embed_content(
-                        model=modelo, contents=textos[i:i + 50],
-                        config=types.EmbedContentConfig(task_type=tarea))
-                    vectores += [e.values for e in r.embeddings]
+                    lote = textos[i:i + 50]
+                    r = self.cliente.models.embed_content(model=modelo, contents=lote, config=config)
+                    if len(r.embeddings) != len(lote):     # algunos modelos devuelven 1 vector por petición
+                        r_emb = []
+                        for t in lote:
+                            r_emb += self.cliente.models.embed_content(model=modelo, contents=t, config=config).embeddings[:1]
+                    else:
+                        r_emb = r.embeddings
+                    vectores += [e.values for e in r_emb]
+                if len(vectores) != len(textos):
+                    raise RuntimeError(f"{modelo} devolvió {len(vectores)} vectores para {len(textos)} textos")
                 self.modelo_embedding = modelo
                 return vectores
             except Exception as e:
                 ultimo_error = e
         raise RuntimeError(f"No fue posible generar embeddings: {ultimo_error}")
 
+    def _sims_tfidf(self, consulta):
+        q = self.tfidf.transform([expandir_consulta(consulta)])
+        M = self.matriz_tfidf
+        return (M @ q.T).toarray().ravel() / (
+            np.sqrt(M.multiply(M).sum(axis=1)).A.ravel() * np.sqrt(q.multiply(q).sum()) + 1e-12)
+
     def buscar(self, consulta, k=4):
+        sims = None
         if self.motor == "gemini":
-            q = _normalizar(self._embeber([consulta], "RETRIEVAL_QUERY"))[0]
-            sims = self.matriz @ q
-        else:
-            q = self.tfidf.transform([expandir_consulta(consulta)])
-            sims = (self.matriz @ q.T).toarray().ravel() / (
-                np.sqrt(self.matriz.multiply(self.matriz).sum(axis=1)).A.ravel()
-                * np.sqrt(q.multiply(q).sum()) + 1e-12)
+            try:
+                q = _normalizar(self._embeber([consulta], "RETRIEVAL_QUERY"))[0]
+                sims = self.matriz @ q
+            except Exception as e:                         # falla puntual de la API: se responde con TF-IDF
+                self.error_embedding = str(e)
+        if sims is None:
+            sims = self._sims_tfidf(consulta)
         orden = np.argsort(sims)[::-1]
         resultados, vistos = [], set()
         for i in orden:                                    # un resultado por artículo
