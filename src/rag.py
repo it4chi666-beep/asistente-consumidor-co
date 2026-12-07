@@ -20,8 +20,9 @@ from sklearn.pipeline import FeatureUnion
 RAIZ = Path(__file__).resolve().parents[1]
 RUTA_ARTICULOS = RAIZ / "data" / "processed" / "ley_1480_articulos.json"
 
-MODELOS_GENERACION = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"]
-MODELOS_EMBEDDING = ["gemini-embedding-001", "text-embedding-004"]
+# Modelos vigentes en dic-2026 (los 2.0 ya fueron apagados; los 2.5 solo están disponibles para cuentas antiguas)
+MODELOS_GENERACION = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"]
+MODELOS_EMBEDDING = ["gemini-embedding-001", "gemini-embedding-2"]
 
 INSTRUCCIONES = """Eres un asistente de orientación al consumidor en Colombia.
 Respondes en español claro y sencillo, usando ÚNICAMENTE los fragmentos de la Ley 1480 de 2011
@@ -164,7 +165,7 @@ def responder(pregunta, indice, cliente=None, k=4, contexto_extra=""):
     if cliente is not None:
         from google.genai import types
         prompt = construir_prompt(pregunta, fragmentos, contexto_extra)
-        error = "respuesta vacía"
+        errores = []
         for modelo in MODELOS_GENERACION:
             try:
                 r = cliente.models.generate_content(
@@ -172,9 +173,10 @@ def responder(pregunta, indice, cliente=None, k=4, contexto_extra=""):
                     config=types.GenerateContentConfig(system_instruction=INSTRUCCIONES, temperature=0.2))
                 if r.text:
                     return {"respuesta": r.text.strip(), "fuentes": fragmentos, "modo": f"generativo ({modelo})"}
+                errores.append(f"{modelo}: respuesta vacía")
             except Exception as e:
-                error = str(e)
-        modo = f"extractivo (Gemini no respondió: {error[:120]})"
+                errores.append(f"{modelo}: {str(e)[:90]}")
+        modo = "extractivo (Gemini no respondió → " + " | ".join(errores) + ")"
     else:
         modo = "extractivo (sin clave de Gemini)"
     resumen = "\n\n".join(f"**Art. {f['numero']} — {f['titulo']}:** {f['texto'][:450]}…" for f in fragmentos[:3])
