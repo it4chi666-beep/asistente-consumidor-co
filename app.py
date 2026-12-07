@@ -18,6 +18,7 @@ from modelos import (entrenar_todo, asignar_cluster, calcular_prioridad, NOMBRE_
                      CATEGORIAS, UMBRAL_REVISION)
 from generar_datos import SUSTITUCIONES  # noqa: E402
 import rag  # noqa: E402
+import agente  # noqa: E402
 
 st.set_page_config(page_title="Asistente del Consumidor · Ley 1480", page_icon="⚖️", layout="wide")
 
@@ -85,8 +86,8 @@ with st.sidebar:
             "para generar la respuesta. **No escriba nombres, cédulas, teléfonos ni datos bancarios.**")
 
 st.title("Asistente del Consumidor Colombiano")
-tab1, tab2, tab3, tab4 = st.tabs(["📝 Analizar mi queja", "💬 Pregúntale a la ley",
-                                  "📊 Modelos y datos", "🧭 Sesgo y marco legal"])
+tab1, tab2, tab5, tab3, tab4 = st.tabs(["📝 Analizar mi queja", "💬 Pregúntale a la ley", "🤖 Agente ReAct",
+                                        "📊 Modelos y datos", "🧭 Sesgo y marco legal"])
 
 # ----------------------------------------------------------------- TAB 1: analizar queja
 with tab1:
@@ -159,6 +160,56 @@ with tab2:
             st.markdown(res["respuesta"])
             st.caption("Fuentes: " + ", ".join(f"Art. {f['numero']}" for f in res["fuentes"]) + f" · {res['modo']}")
         st.session_state.chat.append({"rol": "assistant", "texto": res["respuesta"], "fuentes": res["fuentes"]})
+
+# ----------------------------------------------------------------- TAB 5: agente ReAct
+with tab5:
+    st.subheader("Agente autónomo (patrón ReAct): piensa, usa herramientas y observa")
+    st.caption("Herramientas: `clasificar_queja` (modelo de ML) · `buscar_en_ley` (recuperación del RAG) · "
+               "`calcular_fecha_limite` (plazos legales en días hábiles, con festivos de Colombia). "
+               f"Memoria: últimos {agente.VENTANA_MEMORIA} turnos. Máximo {agente.MAX_PASOS} pasos.")
+    st.caption("Pruebe: *Compré unos tenis por internet hace dos días y ya no los quiero, ¿hasta cuándo puedo devolverlos?*")
+    herramientas = agente.crear_herramientas(INDICE, LR, NOMBRE_CATEGORIA, calcular_prioridad)
+    llm_respaldo = agente.crear_llm_respaldo(LR, NOMBRE_CATEGORIA)
+    if "memoria_agente" not in st.session_state:
+        st.session_state.memoria_agente = []
+
+    def mostrar_traza(traza):
+        with st.expander(f"Ver razonamiento del agente ({len(traza)} pasos)"):
+            for i, p in enumerate(traza, 1):
+                st.markdown(f"**Paso {i} · Pensamiento:** {p['pensamiento']}")
+                if p["accion"]:
+                    st.markdown(f"**Acción:** `{p['accion']}`")
+                    st.text(f"Observación: {p['observacion'][:700]}")
+
+    for t in st.session_state.memoria_agente:
+        with st.chat_message("user"):
+            st.markdown(t["pregunta"])
+        with st.chat_message("assistant"):
+            st.markdown(t["respuesta"])
+            mostrar_traza(t["traza"])
+    consulta = st.chat_input("Cuéntele su caso al agente…", key="chat_agente")
+    if consulta:
+        with st.chat_message("user"):
+            st.markdown(consulta)
+        with st.chat_message("assistant"):
+            with st.spinner("El agente está razonando…"):
+                motor = "Gemini"
+                try:
+                    if CLIENTE is None:
+                        raise RuntimeError("sin clave")
+                    res = agente.ejecutar_agente(consulta, agente.crear_llm_gemini(CLIENTE, rag.MODELOS_GENERACION),
+                                                 herramientas, st.session_state.memoria_agente)
+                except Exception:
+                    motor = "planificador de respaldo (sin LLM)"
+                    res = agente.ejecutar_agente(consulta, llm_respaldo, herramientas, st.session_state.memoria_agente)
+            st.markdown(res["respuesta"])
+            st.caption(f"Razonamiento: {motor}")
+            mostrar_traza(res["traza"])
+        st.session_state.memoria_agente.append({"pregunta": consulta, "respuesta": res["respuesta"],
+                                                "traza": res["traza"]})
+    if st.session_state.memoria_agente and st.button("Borrar memoria del agente"):
+        st.session_state.memoria_agente = []
+        st.rerun()
 
 # ----------------------------------------------------------------- TAB 3: modelos y datos
 with tab3:

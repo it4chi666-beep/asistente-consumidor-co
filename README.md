@@ -20,7 +20,8 @@ Este proyecto ofrece una aplicación web que:
 2. **Prioriza** el caso con reglas transparentes (riesgo para la salud, menores, montos altos).
 3. **Agrupa** quejas similares con aprendizaje no supervisado (K-Means).
 4. **Orienta** al consumidor con un asistente **RAG** que responde **citando el artículo** de la Ley 1480 de 2011 de donde sale cada afirmación.
-5. **Envía a revisión humana** las quejas en las que el modelo tiene poca confianza (mitigación de sesgo).
+5. **Razona con un agente autónomo ReAct** que decide qué herramientas usar (clasificar la queja, buscar en la ley, calcular el plazo legal en días hábiles) y muestra su ciclo Pensamiento → Acción → Observación.
+6. **Envía a revisión humana** las quejas en las que el modelo tiene poca confianza (mitigación de sesgo).
 
 | Categoría | Ejemplo |
 |---|---|
@@ -48,6 +49,11 @@ flowchart LR
     E --> V[(Índice vectorial<br/>Ley 1480 por artículos)]
     V -->|Top-4 artículos| G[Gemini genera respuesta<br/>citando artículos]
     G --> A
+    A --> AG[Agente ReAct<br/>Pensamiento → Acción → Observación]
+    AG -->|clasificar_queja| LR
+    AG -->|buscar_en_ley| V
+    AG -->|calcular_fecha_limite| F[Plazos legales<br/>días hábiles + festivos]
+    AG -.memoria 3 turnos.-> AG
 ```
 
 | Componente | Técnica | Archivo |
@@ -58,7 +64,8 @@ flowchart LR
 | Deep Learning | Red neuronal MLP (128 neuronas ReLU, Softmax, regularización L2, *early stopping*) | `src/modelos.py` |
 | No supervisado | K-Means sobre TF-IDF reducido con SVD (análisis semántico latente) | `src/modelos.py` |
 | RAG | Fragmentación por artículos → embeddings → similitud coseno → Gemini | `src/rag.py` |
-| Interfaz | Streamlit (4 pestañas) | `app.py` |
+| Agente autónomo | Patrón ReAct con 3 herramientas, memoria de ventana (3 turnos), máximo 5 pasos y planificador de respaldo sin LLM | `src/agente.py` |
+| Interfaz | Streamlit (5 pestañas) | `app.py` |
 
 ## 3. Datos
 
@@ -90,6 +97,17 @@ Con 10 preguntas de prueba y el índice TF-IDF de respaldo, el artículo esperad
 <p align="center">
 <img src="reports/figuras/matriz_confusion.png" width="48%"> <img src="reports/figuras/curva_mlp.png" width="48%">
 </p>
+
+### Agente ReAct
+El LLM (Gemini) solo **razona y decide**; el código **ejecuta** la herramienta y le devuelve el resultado como *Observación*. La generación se corta en la palabra `Observación:` para que el modelo no pueda inventar resultados.
+
+| Herramienta | Qué hace | Base |
+|---|---|---|
+| `clasificar_queja[texto]` | Categoría, confianza y prioridad | Regresión Logística del proyecto |
+| `buscar_en_ley[consulta]` | Los 3 artículos más relevantes | Índice vectorial del RAG |
+| `calcular_fecha_limite[tipo; fecha]` | Vencimiento del retracto (Art. 47), de la reversión del pago (Art. 51) o de la garantía legal (Art. 8) | Días hábiles con festivos de Colombia (Ley 51 de 1983) |
+
+Ejemplo de traza: *"Compré unos tenis por internet y ya no los quiero"* → `clasificar_queja` (retracto, 96 %) → `buscar_en_ley` (Art. 47) → `calcular_fecha_limite[retracto; 2026-12-06]` (vence el 2026-12-14, salta el festivo del 8 de diciembre) → respuesta final citando el Art. 47.
 
 ## 5. Análisis de sesgo
 
