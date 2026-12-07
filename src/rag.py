@@ -147,6 +147,14 @@ def crear_cliente(api_key):
         return None
     try:
         from google import genai
+        from google.genai import types
+        # máximo 40 s por petición y sin reintentos largos: si un modelo falla, se pasa al siguiente
+        for crear_opciones in (lambda: types.HttpOptions(timeout=40_000, retry_options=types.HttpRetryOptions(attempts=1)),
+                               lambda: types.HttpOptions(timeout=40_000)):
+            try:
+                return genai.Client(api_key=api_key, http_options=crear_opciones())
+            except Exception:
+                pass
         return genai.Client(api_key=api_key)
     except Exception:
         return None
@@ -159,6 +167,13 @@ def construir_prompt(pregunta, fragmentos, contexto_extra=""):
             f"PREGUNTA DEL CONSUMIDOR: {pregunta}\n\nRespuesta:")
 
 
+def _priorizar(modelo):
+    """Deja de primero el modelo que sí respondió, para no volver a esperar a los que fallan."""
+    if modelo in MODELOS_GENERACION:
+        MODELOS_GENERACION.remove(modelo)
+        MODELOS_GENERACION.insert(0, modelo)
+
+
 def responder(pregunta, indice, cliente=None, k=4, contexto_extra=""):
     """Devuelve dict con la respuesta, los fragmentos usados y el modo (generativo o extractivo)."""
     fragmentos = indice.buscar(f"{pregunta} {contexto_extra}".strip(), k=k)
@@ -166,12 +181,13 @@ def responder(pregunta, indice, cliente=None, k=4, contexto_extra=""):
         from google.genai import types
         prompt = construir_prompt(pregunta, fragmentos, contexto_extra)
         errores = []
-        for modelo in MODELOS_GENERACION:
+        for modelo in list(MODELOS_GENERACION):
             try:
                 r = cliente.models.generate_content(
                     model=modelo, contents=prompt,
                     config=types.GenerateContentConfig(system_instruction=INSTRUCCIONES, temperature=0.2))
                 if r.text:
+                    _priorizar(modelo)
                     return {"respuesta": r.text.strip(), "fuentes": fragmentos, "modo": f"generativo ({modelo})"}
                 errores.append(f"{modelo}: respuesta vacía")
             except Exception as e:

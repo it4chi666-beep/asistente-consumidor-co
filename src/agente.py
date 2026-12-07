@@ -180,11 +180,14 @@ def crear_llm_gemini(cliente, modelos):
 
     def llm(prompt):
         ultimo = None
-        for modelo in modelos:
+        for modelo in list(modelos):
             try:
                 r = cliente.models.generate_content(
                     model=modelo, contents=prompt,
                     config=types.GenerateContentConfig(temperature=0.1, stop_sequences=["Observación:"]))
+                if modelos and modelos[0] != modelo:      # el que respondió queda de primero
+                    modelos.remove(modelo)
+                    modelos.insert(0, modelo)
                 return r.text or ""
             except Exception as e:
                 ultimo = e
