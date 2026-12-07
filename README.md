@@ -5,7 +5,7 @@
 Proyecto Integrador de Aula · Inteligencia Artificial 1 · Institución Universitaria de Colombia
 **Autor:** Edwin Jordy Camargo Ramírez (Ingeniería de Software) · **Docente:** Amaury Giovanni Méndez Aguirre
 
-🔗 **App en línea:** `[PEGAR AQUÍ LA URL DE STREAMLIT]`
+🔗 **App en línea:** https://asistente-consumidor-co-ecdluhocp5x6gtbsucunhe.streamlit.app
 🎥 **Video de sustentación:** `[PEGAR AQUÍ EL ENLACE, si aplica]`
 
 ---
@@ -75,7 +75,7 @@ flowchart LR
 - **`data/processed/ley_1480_articulos.json`**: texto de la Ley 1480 de 2011 dividido en **82 artículos vigentes** (133 fragmentos al indexar). Se generó con `src/preparar_ley.py` a partir del PDF del normograma de la Cancillería ([enlace](https://www.cancilleria.gov.co/sites/default/files/Normograma/docs/pdf/ley_1480_2011.pdf)): se conserva solo el texto legal vigente, se eliminan las anotaciones editoriales (notas de vigencia, jurisprudencia, textos derogados) y se excluyen los artículos 66 (inexequible) y 80 (derogado). El PDF no se incluye en el repositorio.
 
 ### Evaluación del recuperador (RAG)
-Con 10 preguntas de prueba y el índice TF-IDF de respaldo, el artículo esperado aparece entre los 4 primeros en **9 de 10** casos (p. ej., "¿cuánto dura la garantía?" → Art. 8; "compré por internet y quiero devolverlo" → Art. 47; "cobro fraudulento con tarjeta" → Art. 51). Con los embeddings de Gemini la búsqueda es semántica y no depende de que coincidan las palabras.
+Con 11 preguntas de prueba y el índice TF-IDF de respaldo (con expansión de consulta: un diccionario que traduce expresiones cotidianas como "¿cuánto dura?" al vocabulario de la ley, "término"), el artículo esperado aparece entre los 4 primeros en **10 de 11** casos (p. ej., "¿cuánto dura la garantía?" → Art. 8; "compré por internet y quiero devolverlo" → Art. 47; "cobro fraudulento con tarjeta" → Art. 51). Con los embeddings de Gemini la búsqueda es semántica y no depende de que coincidan las palabras.
 
 ### Pipeline sin fuga de datos (*data leakage*)
 1. Operaciones fila a fila **antes** de dividir: eliminar duplicados (evita que la misma queja quede en train y test), eliminar textos vacíos y normalizar ciudades.
@@ -141,7 +141,7 @@ Ejemplo de traza: *"Compré unos tenis por internet y ya no los quiero"* → `cl
 
 ### Local
 ```bash
-git clone https://github.com/[SU-USUARIO]/asistente-consumidor-co.git
+git clone https://github.com/it4chi666-beep/asistente-consumidor-co.git
 cd asistente-consumidor-co
 python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
 pip install -r requirements.txt

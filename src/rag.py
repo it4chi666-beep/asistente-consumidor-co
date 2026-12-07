@@ -21,7 +21,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 RUTA_ARTICULOS = RAIZ / "data" / "processed" / "ley_1480_articulos.json"
 
 # Modelos vigentes en dic-2026 (los 2.0 ya fueron apagados; los 2.5 solo están disponibles para cuentas antiguas)
-MODELOS_GENERACION = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"]
+MODELOS_GENERACION = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-flash-latest", "gemini-2.5-flash"]
 MODELOS_EMBEDDING = ["gemini-embedding-001", "gemini-embedding-2"]
 
 INSTRUCCIONES = """Eres un asistente de orientación al consumidor en Colombia.
@@ -74,6 +74,26 @@ def fragmentar(articulos, max_chars=1400, solape=150):
     return fragmentos
 
 
+# ----------------------------------------------------------------- expansión de consulta (solo TF-IDF)
+# El índice TF-IDF compara palabras exactas: "¿cuánto dura?" no coincide con "término". Este pequeño
+# diccionario traduce expresiones cotidianas al vocabulario de la ley (no se usa con embeddings).
+EXPANSIONES = [
+    (r"\bdur(a|an|ar|acion|ación)\b|cu[aá]nto tiempo", "término plazo"),
+    (r"no me (dijeron|informaron|indicaron)|no dec[ií]a nada|sin decir", "no indicarse término un año"),
+    (r"devolv|devoluc|arrepent|ya no (lo|la|los|las) quiero", "retracto"),
+    (r"tarjeta|cobr(o|aron) (doble|dos veces)|fraude|no autoric", "reversión del pago"),
+    (r"publicidad|anunci|promoci|descuento", "publicidad engañosa información"),
+    (r"da[ñn]|defect|no (funciona|sirve|prende)", "garantía calidad idoneidad"),
+    (r"no (me )?(lo |la )?(han )?entreg|no llega", "entrega"),
+]
+
+
+def expandir_consulta(consulta):
+    t = consulta.lower()
+    extra = [termino for patron, termino in EXPANSIONES if re.search(patron, t)]
+    return f"{consulta} {' '.join(extra)}".strip()
+
+
 # ----------------------------------------------------------------- índice vectorial
 def _normalizar(M):
     M = np.asarray(M, dtype=np.float32)
@@ -124,7 +144,7 @@ class IndiceVectorial:
             q = _normalizar(self._embeber([consulta], "RETRIEVAL_QUERY"))[0]
             sims = self.matriz @ q
         else:
-            q = self.tfidf.transform([consulta])
+            q = self.tfidf.transform([expandir_consulta(consulta)])
             sims = (self.matriz @ q.T).toarray().ravel() / (
                 np.sqrt(self.matriz.multiply(self.matriz).sum(axis=1)).A.ravel()
                 * np.sqrt(q.multiply(q).sum()) + 1e-12)

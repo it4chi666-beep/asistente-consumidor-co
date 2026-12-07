@@ -36,8 +36,13 @@ EJEMPLOS = [
 # ----------------------------------------------------------------- carga (se ejecuta una sola vez)
 @st.cache_resource(show_spinner="Entrenando los modelos (≈10 s, solo la primera vez)…")
 def cargar_modelos():
-    raw = pd.read_csv(RAIZ / "data" / "raw" / "quejas_consumidores_raw.csv")
-    estres = pd.read_csv(RAIZ / "data" / "raw" / "quejas_estres_regional.csv")
+    ruta_raw = RAIZ / "data" / "raw" / "quejas_consumidores_raw.csv"
+    ruta_estres = RAIZ / "data" / "raw" / "quejas_estres_regional.csv"
+    if ruta_raw.exists() and ruta_estres.exists():
+        raw, estres = pd.read_csv(ruta_raw), pd.read_csv(ruta_estres)
+    else:  # si los CSV no se subieron al repositorio, se regeneran (semilla fija = mismos datos)
+        from generar_datos import generar, generar_estres
+        raw, estres = generar(), generar_estres()
     return entrenar_todo(raw, estres, SUSTITUCIONES, con_cv=False)
 
 
@@ -51,6 +56,10 @@ def obtener_api_key():
 @st.cache_resource(show_spinner="Indexando la Ley 1480 de 2011…")
 def cargar_rag(api_key):
     cliente = rag.crear_cliente(api_key)
+    if not rag.RUTA_ARTICULOS.exists():
+        st.error("Falta el archivo data/processed/ley_1480_articulos.json en el repositorio. "
+                 "Súbelo a GitHub en esa misma carpeta y reinicia la app.")
+        st.stop()
     fragmentos = rag.fragmentar(rag.cargar_articulos())
     return rag.IndiceVectorial(fragmentos, cliente), cliente
 
@@ -76,6 +85,8 @@ with st.sidebar:
     st.write(f"🧠 Clasificador: **Regresión Logística + Red neuronal MLP**")
     st.write(f"🔎 Índice vectorial: **{'embeddings de Gemini' if INDICE.motor == 'gemini' else 'TF-IDF local'}** "
              f"({len(INDICE.fragmentos)} fragmentos)")
+    if INDICE.motor != "gemini" and getattr(INDICE, "error_embedding", None):
+        st.caption(f"Embeddings de Gemini no disponibles: {INDICE.error_embedding[:160]}")
     st.write(f"✍️ Generación: **{'Gemini' if CLIENTE else 'modo extractivo (sin clave)'}**")
     st.divider()
     st.caption("Proyecto Integrador · Inteligencia Artificial 1 · Edwin Jordy Camargo Ramírez · "
