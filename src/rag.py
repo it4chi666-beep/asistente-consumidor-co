@@ -22,7 +22,7 @@ RUTA_ARTICULOS = RAIZ / "data" / "processed" / "ley_1480_articulos.json"
 
 # Modelos vigentes en dic-2026 (los 2.0 ya fueron apagados; los 2.5 solo están disponibles para cuentas antiguas)
 MODELOS_GENERACION = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-flash-latest", "gemini-2.5-flash"]
-MODELOS_EMBEDDING = ["gemini-embedding-001", "gemini-embedding-2"]
+MODELOS_EMBEDDING = ["gemini-embedding-001"]  # gemini-embedding-2 devuelve 1 vector por petición y gasta la cuota
 
 INSTRUCCIONES = """Eres un asistente de orientación al consumidor en Colombia.
 Respondes en español claro y sencillo, usando ÚNICAMENTE los fragmentos de la Ley 1480 de 2011
