@@ -155,22 +155,24 @@ with tab2:
                "internet? · ¿Qué es la reversión del pago? · ¿Qué es publicidad engañosa?")
     if "chat" not in st.session_state:
         st.session_state.chat = []
+    # La caja de texto va arriba y la conversación debajo, en orden: así cada respuesta nueva
+    # queda pegada a las anteriores (en una pestaña, st.chat_input no se fija al fondo de la página).
+    pregunta = st.chat_input("Escriba su pregunta…")
+    if pregunta:
+        with st.spinner("Consultando la ley…"):
+            res = rag.responder(pregunta, INDICE, CLIENTE)
+        st.session_state.chat += [{"rol": "user", "texto": pregunta},
+                                  {"rol": "assistant", "texto": res["respuesta"], "fuentes": res["fuentes"],
+                                   "modo": res["modo"]}]
     for m in st.session_state.chat:
         with st.chat_message(m["rol"]):
             st.markdown(m["texto"])
             if m.get("fuentes"):
-                st.caption("Fuentes: " + ", ".join(f"Art. {f['numero']}" for f in m["fuentes"]))
-    pregunta = st.chat_input("Escriba su pregunta…")
-    if pregunta:
-        st.session_state.chat.append({"rol": "user", "texto": pregunta})
-        with st.chat_message("user"):
-            st.markdown(pregunta)
-        with st.chat_message("assistant"):
-            with st.spinner("Consultando la ley…"):
-                res = rag.responder(pregunta, INDICE, CLIENTE)
-            st.markdown(res["respuesta"])
-            st.caption("Fuentes: " + ", ".join(f"Art. {f['numero']}" for f in res["fuentes"]) + f" · {res['modo']}")
-        st.session_state.chat.append({"rol": "assistant", "texto": res["respuesta"], "fuentes": res["fuentes"]})
+                st.caption("Fuentes: " + ", ".join(f"Art. {f['numero']}" for f in m["fuentes"])
+                           + (f" · {m['modo']}" if m.get("modo") else ""))
+    if st.session_state.chat and st.button("Borrar conversación", key="borrar_chat"):
+        st.session_state.chat = []
+        st.rerun()
 
 # ----------------------------------------------------------------- TAB 5: agente ReAct
 with tab5:
@@ -192,32 +194,28 @@ with tab5:
                     st.markdown(f"**Acción:** `{p['accion']}`")
                     st.text(f"Observación: {p['observacion'][:700]}")
 
-    for t in st.session_state.memoria_agente:
+    consulta = st.chat_input("Cuéntele su caso al agente…", key="chat_agente")
+    if consulta:
+        with st.spinner("El agente está razonando…"):
+            motor = "Gemini"
+            try:
+                if CLIENTE is None:
+                    raise RuntimeError("sin clave")
+                res = agente.ejecutar_agente(consulta, agente.crear_llm_gemini(CLIENTE, rag.MODELOS_GENERACION),
+                                             herramientas, st.session_state.memoria_agente)
+            except Exception:
+                motor = "planificador de respaldo (sin LLM)"
+                res = agente.ejecutar_agente(consulta, llm_respaldo, herramientas, st.session_state.memoria_agente)
+        st.session_state.memoria_agente.append({"pregunta": consulta, "respuesta": res["respuesta"],
+                                                "traza": res["traza"], "motor": motor})
+    for t in st.session_state.memoria_agente:          # conversación completa, en orden
         with st.chat_message("user"):
             st.markdown(t["pregunta"])
         with st.chat_message("assistant"):
             st.markdown(t["respuesta"])
+            if t.get("motor"):
+                st.caption(f"Razonamiento: {t['motor']}")
             mostrar_traza(t["traza"])
-    consulta = st.chat_input("Cuéntele su caso al agente…", key="chat_agente")
-    if consulta:
-        with st.chat_message("user"):
-            st.markdown(consulta)
-        with st.chat_message("assistant"):
-            with st.spinner("El agente está razonando…"):
-                motor = "Gemini"
-                try:
-                    if CLIENTE is None:
-                        raise RuntimeError("sin clave")
-                    res = agente.ejecutar_agente(consulta, agente.crear_llm_gemini(CLIENTE, rag.MODELOS_GENERACION),
-                                                 herramientas, st.session_state.memoria_agente)
-                except Exception:
-                    motor = "planificador de respaldo (sin LLM)"
-                    res = agente.ejecutar_agente(consulta, llm_respaldo, herramientas, st.session_state.memoria_agente)
-            st.markdown(res["respuesta"])
-            st.caption(f"Razonamiento: {motor}")
-            mostrar_traza(res["traza"])
-        st.session_state.memoria_agente.append({"pregunta": consulta, "respuesta": res["respuesta"],
-                                                "traza": res["traza"]})
     if st.session_state.memoria_agente and st.button("Borrar memoria del agente"):
         st.session_state.memoria_agente = []
         st.rerun()
