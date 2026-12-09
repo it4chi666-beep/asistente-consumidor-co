@@ -6,6 +6,7 @@ Proyecto Integrador de Aula · Inteligencia Artificial 1 · Institución Univers
 **Autor:** Edwin Jordy Camargo Ramírez (Ingeniería de Software) · **Docente:** Amaury Giovanni Méndez Aguirre
 
 **App en línea:** https://asistente-consumidor-co-ecdluhocp5x6gtbsucunhe.streamlit.app
+**Video Proyecto:** https://youtu.be/OKqOjAb8JvA
 
 
 ---
